@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "offline-tex-grammar"
+version = "0.1.0"
+description = "Offline, LaTeX-aware English grammar checks for Offline TeX Editor"
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{name = "KSMubasshir"}]
+
+[project.optional-dependencies]
+editor = ["offline-tex-editor>=0.3.2,<0.4"]
+
+[project.scripts]
+offline-tex-grammar = "offline_tex_grammar.cli:main"
+offline-tex-editor-grammar = "offline_tex_grammar.editor:main"
+
+[tool.setuptools.package-data]
+offline_tex_grammar = ["static/*.js", "static/*.css"]
+
+[tool.setuptools.packages.find]
+include = ["offline_tex_grammar*"]

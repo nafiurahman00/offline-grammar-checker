@@ -1,0 +1,14 @@
+.grammar-toggle { position: fixed; right: 18px; bottom: 28px; z-index: 25; border: 1px solid #777; border-radius: 7px; padding: 7px 12px; background: Canvas; color: CanvasText; cursor: pointer; }
+.grammar-panel { position: fixed; right: 18px; bottom: 72px; z-index: 26; width: min(370px, calc(100vw - 36px)); max-height: min(600px, 75vh); overflow-y: auto; box-sizing: border-box; padding: 16px; background: Canvas; color: CanvasText; border: 1px solid #777; border-radius: 10px; box-shadow: 0 8px 30px #0003; font: 14px/1.5 system-ui, sans-serif; }
+.grammar-panel[hidden] { display: none; }
+.grammar-panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.grammar-panel header strong { font-size: 18px; }
+.grammar-panel button { background: ButtonFace; color: ButtonText; border: 1px solid #888; border-radius: 5px; padding: 5px 8px; cursor: pointer; white-space: normal; }
+.grammar-panel button:focus-visible, .grammar-toggle:focus-visible { outline: 2px solid #528eff; outline-offset: 2px; }
+.grammar-enable { display: flex; gap: 8px; align-items: center; }
+.grammar-note, .grammar-status { font-size: 12px; opacity: .8; }
+.grammar-issue { padding: 12px 0; border-top: 1px solid #8886; }
+.grammar-issue p { margin: 6px 0; }
+.grammar-panel .grammar-jump { border: 0; padding: 0; text-align: left; font-weight: 600; background: transparent; color: inherit; overflow-wrap: anywhere; }
+.grammar-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.grammar-mark { text-decoration: underline wavy #c77700; text-underline-offset: 3px; }

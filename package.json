@@ -1,0 +1,6 @@
+{
+  "name": "offline-tex-grammar-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/*.test.mjs"}
+}
