@@ -10,29 +10,48 @@ from urllib.parse import urlsplit
 
 from . import __version__, check
 from .checker import MAX_TEXT_LENGTH, RULES
+from .languagetool import LocalEngine, SourceMap
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
+SIDEBAR_TAB = b'''<button id="grammarTab" data-tab="grammar" role="tab" aria-label="Grammar"
+    aria-controls="grammarPane" aria-selected="false" title="Grammar: check English prose">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 5-13 5 13M5 12h6M15 17l3 3 5-6"/></svg>
+    </button>'''
+SIDEBAR_PANE = b'<div id="grammarPane" class="pane" role="tabpanel" aria-labelledby="grammarTab" hidden></div>'
 
 
-def check_request(body):
+def check_request(body, engine=None):
     if not isinstance(body, dict):
         raise ValueError("request body must be a JSON object")
-    diagnostics = check(body.get("text"), ignored_rules=body.get("ignored_rules", []),
-                        language=body.get("language", "en-US"), format=body.get("format", "latex"))
-    return {"diagnostics": diagnostics, "engine": "builtin", "version": __version__,
+    options = dict(ignored_rules=body.get("ignored_rules", []), language=body.get("language", "en-US"),
+                   format=body.get("format", "latex"))
+    if engine is not None and engine.available:
+        diagnostics, words = engine.check(body.get('text'), **options)
+        engine_name = 'languagetool'
+    else:
+        diagnostics = check(body.get('text'), **options)
+        words = len(SourceMap(body['text'], options['format']).text.split())
+        engine_name = 'builtin'
+    return {"diagnostics": diagnostics, "engine": engine_name, "checked_words": words, "version": __version__,
             "offset_encoding": "utf-16", "max_text_length": MAX_TEXT_LENGTH}
 
 
 @contextmanager
-def integration(editor):
+def integration(editor, *, engine='auto'):
     """Temporarily extend the editor; restore its globals even if startup fails."""
+    if getattr(editor.Handler, '_grammar_enabled', False):
+        yield
+        return
     original_handler = editor.Handler
     post_routes = dict(editor.POST_ROUTES)
     get_routes = dict(editor.GET_ROUTES)
     static = dict(editor.STATIC)
+    local_engine = LocalEngine() if engine == 'auto' else None
 
     class GrammarHandler(original_handler):
+        _grammar_enabled = True
+
         def body(self):
             if urlsplit(self.path).path == "/api/grammar/check":
                 length = int(self.headers.get("Content-Length", "0"))
@@ -44,17 +63,21 @@ def integration(editor):
         def send(self, code, body, ctype="application/json", csp="frame-ancestors 'none'"):
             if code == 200 and ctype.startswith("text/html") and urlsplit(self.path).path in ("/", "/index.html"):
                 body = body.replace(b"</head>", b'<link rel="stylesheet" href="/grammar-static/grammar.css"></head>')
+                body = body.replace(b"</nav>", SIDEBAR_TAB + b"</nav>", 1)
+                body = body.replace(b"</aside>", SIDEBAR_PANE + b"</aside>", 1)
                 body = body.replace(b"</body>", b'<script type="module" src="/grammar-static/grammar.js"></script></body>')
             return super().send(code, body, ctype, csp)
 
     try:
         editor.Handler = GrammarHandler
         editor.STATIC["grammar-static"] = STATIC
-        editor.POST_ROUTES["/api/grammar/check"] = check_request
+        editor.POST_ROUTES["/api/grammar/check"] = lambda body: check_request(body, local_engine)
         editor.GET_ROUTES["/api/grammar/rules"] = lambda query: {
             "rules": [{"id": rule.id, "message": rule.message} for rule in RULES]}
         yield
     finally:
+        if local_engine is not None:
+            local_engine.close()
         editor.Handler = original_handler
         editor.POST_ROUTES.clear()
         editor.POST_ROUTES.update(post_routes)

@@ -24,8 +24,22 @@ const { chromium } = require('playwright');
     page.on('request', request => { if (!request.url().startsWith(url) && /^https?:/.test(request.url())) external.push(request.url()); });
     await page.goto(url);
     await wait(async () => (await import('/static/util.js')).state.current === 'main.tex');
-    await page.locator('.grammar-toggle').click();
+    const grammarTab = page.getByRole('tab', { name: 'Grammar', exact: true });
+    await grammarTab.click();
     await wait(() => document.querySelector('.grammar-status').textContent.includes('suggestion'));
+    assert.equal(await grammarTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#sideTabs #grammarTab svg').count(), 1);
+    assert.equal(await page.locator('.grammar-toggle').count(), 0);
+    const sidebar = await page.locator('#side').boundingBox();
+    const panel = await page.getByRole('tabpanel', { name: 'Grammar', exact: true }).boundingBox();
+    assert.ok(panel.x >= sidebar.x && panel.x + panel.width <= sidebar.x + sidebar.width + 1);
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
+    assert.equal(await page.locator('#grammarPane').isVisible(), false);
+    assert.equal(await grammarTab.getAttribute('aria-selected'), 'false');
+    await grammarTab.click();
+    await page.reload();
+    await wait(() => document.querySelector('#grammarTab').getAttribute('aria-selected') === 'true' &&
+      document.querySelector('.grammar-status')?.textContent.includes('suggestion'));
 
     const source = '😀 They is ready.\n\\textbf{A example} works.\n% They is hidden.\n$x$ and \\cite{they is} are untouched.';
     const setSource = text => page.evaluate(async value => {
@@ -40,12 +54,25 @@ const { chromium } = require('playwright');
     await setSource(source);
     await check(2);
     assert.equal(await page.locator('.grammar-mark').count(), 2);
+    const mainBadge = page.locator('#files .f[data-path="main.tex"] .grammar-file-badge');
+    assert.equal(await mainBadge.getAttribute('data-count'), '2');
+    assert.ok((await mainBadge.getAttribute('aria-label')).includes('2 grammar suggestions'));
+    assert.equal(await page.locator('#files .f[data-path="other.tex"] .grammar-file-badge').count(), 0);
+    await page.getByRole('tab', { name: 'Files', exact: true }).click();
+    await page.locator('#filter').fill('main');
+    await page.locator('#filter').fill('');
+    await wait(() => document.querySelector('#files .f[data-path="main.tex"] .grammar-file-badge')?.dataset.count === '2');
+    await mainBadge.click();
+    await wait(() => document.querySelector('#grammarTab').getAttribute('aria-selected') === 'true' &&
+      document.querySelectorAll('.grammar-issue').length === 2);
     await page.getByRole('button', { name: 'are', exact: true }).click();
     await wait(() => document.querySelectorAll('.grammar-issue').length === 1);
+    assert.equal(await mainBadge.getAttribute('data-count'), '1');
     assert.equal(await getSource(), source.replace('They is', 'They are'));
     await page.evaluate(async () => (await import('/static/editor.js')).cm.undo());
     assert.equal(await getSource(), source);
     assert.equal(await page.locator('.grammar-mark').count(), 0);
+    assert.equal(await mainBadge.count(), 0);
     await check(2);
     await page.getByRole('button', { name: 'An', exact: true }).click();
     await wait(() => document.querySelectorAll('.grammar-issue').length === 1);
@@ -55,8 +82,10 @@ const { chromium } = require('playwright');
     await check(2);
     await page.getByRole('button', { name: 'Dismiss', exact: true }).first().click();
     assert.equal(await page.locator('.grammar-issue').count(), 1);
+    assert.equal(await mainBadge.getAttribute('data-count'), '1');
     await page.getByRole('button', { name: 'Ignore rule', exact: true }).click();
     await wait(() => document.querySelector('.grammar-status').textContent.startsWith('No issues'));
+    assert.equal(await mainBadge.count(), 0);
     await page.getByRole('button', { name: 'Reset ignored rules', exact: true }).click();
     await wait(() => document.querySelectorAll('.grammar-issue').length === 2);
 
@@ -85,12 +114,20 @@ const { chromium } = require('playwright');
     await page.unroute('**/api/grammar/check');
     await wait(() => document.querySelector('.grammar-status').textContent.startsWith('No issues'));
     assert.equal(await page.locator('.grammar-mark').count(), 0);
+    await page.getByRole('button', { name: 'Check project', exact: true }).click();
+    await wait(() => document.querySelector('.grammar-note').textContent.startsWith('Project ·') &&
+      document.querySelector('.grammar-status').textContent.includes('suggestions across'));
+    await page.getByRole('button', { name: /^main\.tex ·/ }).click();
+    await wait(() => document.querySelectorAll('.grammar-issue').length === 1 &&
+      document.querySelector('.grammar-note').textContent.startsWith('main.tex ·'));
+    assert.equal(await getSource(), 'They is ready.');
+    assert.equal(await mainBadge.getAttribute('data-count'), '1');
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
     assert.ok(grammarResponses.length >= 8);
     assert.ok(grammarResponses.every(code => code === 200));
     if (process.env.GRAMMAR_SCREENSHOT) await page.screenshot({ path: process.env.GRAMMAR_SCREENSHOT });
-    console.log(`Browser passed: Unicode highlights, fixes, undo, dismissal, ignores, automatic checks, stale tab responses; ${grammarResponses.length} local API responses, no external requests or script errors.`);
+    console.log(`Browser passed: file markers and counts, filter redraw, marker navigation, fixes, undo, dismissal, ignores, automatic checks, stale tab responses; ${grammarResponses.length} local API responses, no external requests or script errors.`);
   } finally {
     await browser.close();
   }

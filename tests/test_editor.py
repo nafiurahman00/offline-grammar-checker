@@ -21,7 +21,7 @@ class EditorTests(unittest.TestCase):
         (root / 'main.tex').write_text('\\documentclass{article}\n\\begin{document}Hello.\\end{document}', encoding='utf-8')
         editor.configure(root)
         self.original = editor.Handler
-        self.extension = integration(editor)
+        self.extension = integration(editor, engine='builtin')
         self.extension.__enter__()
         self.server = editor.Server(('127.0.0.1', 0), editor.Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -53,8 +53,10 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b'/grammar-static/grammar.js', body)
         self.assertIn(b'/grammar-static/grammar.css', body)
+        self.assertIn(b'id="grammarTab" data-tab="grammar" role="tab"', body)
+        self.assertIn(b'id="grammarPane" class="pane" role="tabpanel"', body)
         self.assertIn("script-src 'self'", headers['Content-Security-Policy'])
-        for path in ('grammar.js', 'grammar.css', 'diagnostics.js'):
+        for path in ('grammar.js', 'grammar.css', 'diagnostics.js', 'filemarks.js'):
             self.assertEqual(self.request('/grammar-static/' + path)[0], 200)
         self.assertEqual(self.request('/grammar-static/../editor.py')[0], 404)
 
@@ -65,6 +67,16 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(result['offset_encoding'], 'utf-16')
         self.assertEqual(result['diagnostics'][0]['start'], {'line': 0, 'ch': 8})
         self.assertEqual(self.request('/api/grammar/rules')[0], 200)
+
+    def test_nested_launch_reuses_one_integration(self):
+        handler = editor.Handler
+        with integration(editor):
+            self.assertIs(editor.Handler, handler)
+            code, _, body = self.request('/')
+            self.assertEqual(code, 200)
+            self.assertEqual(body.count(b'id="grammarTab"'), 1)
+            self.assertEqual(body.count(b'id="grammarPane"'), 1)
+        self.assertIs(editor.Handler, handler)
 
     def test_editor_security_applies_to_grammar(self):
         for headers in ({'Content-Type': 'text/plain'},

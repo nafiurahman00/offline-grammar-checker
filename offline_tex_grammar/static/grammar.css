@@ -1,14 +1,14 @@
-.grammar-toggle { position: fixed; right: 18px; bottom: 28px; z-index: 25; border: 1px solid #777; border-radius: 7px; padding: 7px 12px; background: Canvas; color: CanvasText; cursor: pointer; }
-.grammar-panel { position: fixed; right: 18px; bottom: 72px; z-index: 26; width: min(370px, calc(100vw - 36px)); max-height: min(600px, 75vh); overflow-y: auto; box-sizing: border-box; padding: 16px; background: Canvas; color: CanvasText; border: 1px solid #777; border-radius: 10px; box-shadow: 0 8px 30px #0003; font: 14px/1.5 system-ui, sans-serif; }
-.grammar-panel[hidden] { display: none; }
-.grammar-panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.grammar-panel header strong { font-size: 18px; }
-.grammar-panel button { background: ButtonFace; color: ButtonText; border: 1px solid #888; border-radius: 5px; padding: 5px 8px; cursor: pointer; white-space: normal; }
-.grammar-panel button:focus-visible, .grammar-toggle:focus-visible { outline: 2px solid #528eff; outline-offset: 2px; }
-.grammar-enable { display: flex; gap: 8px; align-items: center; }
-.grammar-note, .grammar-status { font-size: 12px; opacity: .8; }
-.grammar-issue { padding: 12px 0; border-top: 1px solid #8886; }
-.grammar-issue p { margin: 6px 0; }
-.grammar-panel .grammar-jump { border: 0; padding: 0; text-align: left; font-weight: 600; background: transparent; color: inherit; overflow-wrap: anywhere; }
-.grammar-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.grammar-mark { text-decoration: underline wavy #c77700; text-underline-offset: 3px; }
+.grammar-enable { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.grammar-enable input { margin: 0; accent-color: var(--accent); }
+.grammar-note, .grammar-status { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.grammar-panel > button { align-self: flex-start; }
+.grammar-issue { padding: 10px; border-top: 1px solid var(--line); }
+.grammar-issue p { margin: 6px 0; font-size: 12px; }
+.grammar-panel .grammar-jump { border: 0; padding: 0; text-align: left; font-weight: 600; background: transparent; color: var(--ink); overflow-wrap: anywhere; }
+.grammar-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.grammar-actions button { padding: 3px 6px; font-size: 11px; white-space: normal; }
+.grammar-mark { text-decoration: underline wavy var(--warn); text-underline-offset: 3px; }
+#files .f .grammar-file-badge { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px;
+  padding: 2px; border: 0; background: transparent; color: var(--warn); }
+#files .f .grammar-file-badge .ic { width: 16px; height: 16px; color: inherit; }
+#files .f .grammar-file-badge:hover { background: var(--bg); }
