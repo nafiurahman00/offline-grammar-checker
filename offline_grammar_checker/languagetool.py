@@ -19,11 +19,13 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, build_opener
 
 from .checker import RULE_IDS, check
+from .dictionary import normalize_words
 from .latex import BARRIER, mask_latex
 
-DEFAULT_HOME = Path.home() / '.cache' / 'offline-tex-grammar' / 'LanguageTool-6.6'
+DEFAULT_HOME = Path.home() / '.cache' / 'offline-grammar-checker' / 'LanguageTool-6.6'
+LEGACY_HOME = Path.home() / '.cache' / 'offline-tex-grammar' / 'LanguageTool-6.6'
 # TeX line wrapping/markup creates whitespace and fragment starts that do not
-# describe the rendered document. Let the browser handle spelling separately.
+# describe the rendered document. Spelling rules remain enabled.
 DISABLED_RULES = ('WHITESPACE_RULE', 'UPPERCASE_SENTENCE_START',
                   'UNLIKELY_OPENING_PUNCTUATION', 'THE_SUPERLATIVE')
 
@@ -81,9 +83,11 @@ class SourceMap:
         if original != self.text[start:end]:
             return None
         rule = match.get('rule', {})
-        if rule.get('issueType') == 'misspelling':
-            return None
+        # Some article/usage rules (e.g. EN_A_VS_AN) also say "misspelling".
+        # Only genuine spelling rules belong in a custom word dictionary.
+        spelling = rule.get('issueType') == 'misspelling' and rule.get('category', {}).get('id') == 'TYPOS'
         return {'rule_id': 'LT:' + rule['id'], 'message': match['message'], 'severity': 'warning',
+                'category': 'spelling' if spelling else 'grammar',
                 'offset': self.source_utf16[first], 'length': self.source_utf16[last] - self.source_utf16[first],
                 'start': self.position(first), 'end': self.position(last), 'text': original,
                 'replacements': [item['value'] for item in match.get('replacements', [])[:5]]}
@@ -91,12 +95,22 @@ class SourceMap:
 
 class LocalEngine:
     def __init__(self, home=None):
-        self.home = Path(home or os.environ.get('OFFLINE_TEX_LANGUAGETOOL_HOME', DEFAULT_HOME)).expanduser().resolve()
+        configured = home or os.environ.get('OFFLINE_GRAMMAR_CHECKER_LANGUAGETOOL_HOME') or os.environ.get('OFFLINE_TEX_LANGUAGETOOL_HOME')
+        default = DEFAULT_HOME
+        if not (default / 'languagetool-server.jar').is_file() and (LEGACY_HOME / 'languagetool-server.jar').is_file():
+            default = LEGACY_HOME
+        self.home = Path(configured or default).expanduser().resolve()
         self.process = None
         self.log = None
         self.url = None
         self.lock = threading.Lock()
         self.opener = build_opener(ProxyHandler({}))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     @property
     def available(self):
@@ -146,7 +160,8 @@ class LocalEngine:
             self.log.close()
             self.log = None
 
-    def check(self, text, *, ignored_rules=(), language='en-US', format='latex'):
+    def check(self, text, *, ignored_rules=(), language='en-US', format='latex', dictionary_words=()):
+        vocabulary = normalize_words(dictionary_words)
         if not isinstance(ignored_rules, (list, tuple, set, frozenset)) or not all(isinstance(r, str) for r in ignored_rules):
             raise ValueError('ignored_rules must be a list of rule IDs')
         for rule in ignored_rules:
@@ -159,19 +174,23 @@ class LocalEngine:
             return [], words
         self.start()
         data = urlencode({'text': source.text, 'language': language,
-                          'disabledRules': ','.join((*DISABLED_RULES, *(r[3:] for r in ignored_rules if r.startswith('LT:'))))}).encode()
+                          'disabledRules': ','.join(DISABLED_RULES)}).encode()
         try:
             with self.opener.open(self.url, data=data, timeout=45) as response:
                 result = json.load(response)
         except (URLError, TimeoutError, json.JSONDecodeError) as error:
             raise ValueError('Local LanguageTool check failed: ' + str(error)) from error
-        diagnostics = []
+        matched = []
         for match in result.get('matches', []):
             issue = source.diagnostic(match)
-            if issue is not None and issue['rule_id'] not in ignored_rules:
-                diagnostics.append(issue)
+            if issue is not None:
+                matched.append(issue)
+        diagnostics = [issue for issue in matched if issue['rule_id'] not in ignored_rules
+                       and not (issue['category'] == 'spelling' and issue['text'].casefold() in vocabulary)]
         # Prefer the fuller engine's explanation when the starter rules overlap.
+        # Even an ignored LT match covers its starter equivalent; do not bring
+        # the same suggestion back under a different rule ID.
         for issue in builtin:
-            if not any(d['offset'] < issue['offset'] + issue['length'] and issue['offset'] < d['offset'] + d['length'] for d in diagnostics):
+            if not any(d['offset'] < issue['offset'] + issue['length'] and issue['offset'] < d['offset'] + d['length'] for d in matched):
                 diagnostics.append(issue)
         return sorted(diagnostics, key=lambda d: (d['offset'], d['rule_id'])), words

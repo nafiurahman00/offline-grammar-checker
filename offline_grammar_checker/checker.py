@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 
 from .latex import mask_latex
+from .dictionary import normalize_words
 
 MAX_TEXT_LENGTH = 200_000
 
@@ -57,7 +58,7 @@ RULE_IDS = frozenset(rule.id for rule in RULES)
 VALID_REPEATS = frozenset(("that", "had", "do"))
 
 
-def check(text, *, ignored_rules=(), language="en-US", format="latex"):
+def check(text, *, ignored_rules=(), language="en-US", format="latex", dictionary_words=()):
     """Return JSON-compatible diagnostics; offsets/ch use JavaScript UTF-16 units.
 
     Lines and columns are zero based. No files are read, modified or uploaded.
@@ -71,6 +72,7 @@ def check(text, *, ignored_rules=(), language="en-US", format="latex"):
         raise ValueError("supported languages: en-US, en-GB")
     if format not in ("latex", "plain"):
         raise ValueError("format must be latex or plain")
+    normalize_words(dictionary_words)
     if not isinstance(ignored_rules, (list, tuple, set, frozenset)) or not all(isinstance(r, str) for r in ignored_rules):
         raise ValueError("ignored_rules must be a list of rule IDs")
     unknown = set(ignored_rules) - RULE_IDS
@@ -107,6 +109,7 @@ def check(text, *, ignored_rules=(), language="en-US", format="latex"):
                 replacement = replacement[:1].upper() + replacement[1:]
             diagnostics.append({
                 "rule_id": rule.id, "message": rule.message, "severity": "warning",
+                "category": "grammar",
                 "offset": utf16[start], "length": utf16[end] - utf16[start],
                 "start": position(start), "end": position(end), "text": original,
                 "replacements": [replacement],

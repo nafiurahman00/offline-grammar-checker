@@ -1,11 +1,14 @@
 import http.client
+import io
 import json
 import tempfile
 import threading
 import unittest
+import zipfile
 from pathlib import Path
+from urllib.parse import unquote
 
-from offline_tex_grammar.editor import MAX_REQUEST_BYTES, integration
+from offline_grammar_checker.editor import MAX_REQUEST_BYTES, integration
 
 try:
     from offline_tex_editor import server as editor
@@ -68,6 +71,26 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(result['diagnostics'][0]['start'], {'line': 0, 'ch': 8})
         self.assertEqual(self.request('/api/grammar/rules')[0], 200)
 
+    def test_editor_downloads_preserve_archives_and_bibliography_notes(self):
+        root = Path(self.directory.name)
+        (root / 'refs.bib').write_text('@book{sample,title={Sample}}', encoding='utf-8')
+        code, headers, body = self.request('/api/export?kind=sources')
+        self.assertEqual(code, 200)
+        self.assertEqual(headers['Content-Type'], 'application/zip')
+        self.assertNotIn('X-Export-Note', headers)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            self.assertEqual(sorted(archive.namelist()), ['main.tex', 'refs.bib'])
+        code, headers, body = self.request('/api/export?kind=submission')
+        self.assertEqual(code, 200)
+        self.assertIn('no .bbl', unquote(headers['X-Export-Note']))
+        (root / 'build').mkdir()
+        (root / 'build/main.bbl').write_text('Compiled bibliography', encoding='utf-8')
+        code, headers, body = self.request('/api/export?kind=submission')
+        self.assertEqual(code, 200)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            self.assertEqual(sorted(archive.namelist()), ['main.bbl', 'main.tex', 'refs.bib'])
+            self.assertEqual(archive.read('main.bbl'), b'Compiled bibliography')
+
     def test_nested_launch_reuses_one_integration(self):
         handler = editor.Handler
         with integration(editor):
@@ -86,6 +109,8 @@ class EditorTests(unittest.TestCase):
 
     def test_bad_requests(self):
         for body in ({}, {'text': None}, {'text': 10}, ['They is'],
+                     {'text': 'Word.', 'dictionary_words': 'Word'},
+                     {'text': 'Word.', 'dictionary_words': ['two words']},
                      {'text': 'They is', 'ignored_rules': ['invalid']}, {'text': 'x' * 200_001}):
             self.assertEqual(self.request('/api/grammar/check', body)[0], 400)
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)

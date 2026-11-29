@@ -1,7 +1,6 @@
-import shutil
 import unittest
 
-from offline_tex_grammar.languagetool import DEFAULT_HOME, LocalEngine, SourceMap
+from offline_grammar_checker.languagetool import LocalEngine, SourceMap
 
 
 class SourceMappingTests(unittest.TestCase):
@@ -30,18 +29,73 @@ class SourceMappingTests(unittest.TestCase):
         self.assertNotIn('they is', mapping.text)
         self.assertIn('more text', mapping.text)
 
-    def test_unknown_offsets_and_spelling_are_not_edits(self):
+    def test_unknown_offsets_are_not_edits(self):
         mapping = SourceMap('😀 example')
         self.assertIsNone(mapping.diagnostic({'offset': 1, 'length': 1}))
         self.assertIsNone(mapping.diagnostic({'offset': 500, 'length': 1}))
-        match = self.match(mapping.text, 'example', 'example')
+    def test_spelling_in_formatted_prose_preserves_unicode_positions(self):
+        source = '😀\r\nA \\textbf{mispelled} word.'
+        mapping = SourceMap(source)
+        match = self.match(mapping.text, 'mispelled', 'misspelled')
         match['rule']['issueType'] = 'misspelling'
+        match['rule']['category'] = {'id': 'TYPOS'}
+        issue = mapping.diagnostic(match)
+        self.assertEqual(issue['category'], 'spelling')
+        self.assertEqual(issue['start'], {'line': 1, 'ch': 10})
+        self.assertEqual(issue['replacements'], ['misspelled'])
+        encoded = source.encode('utf-16-le')
+        start, end = issue['offset'] * 2, (issue['offset'] + issue['length']) * 2
+        self.assertEqual(encoded[start:end].decode('utf-16-le'), 'mispelled')
+        fixed = (encoded[:start] + 'misspelled'.encode('utf-16-le') + encoded[end:]).decode('utf-16-le')
+        self.assertEqual(fixed, '😀\r\nA \\textbf{misspelled} word.')
+
+    def test_spelling_cannot_cross_markup(self):
+        mapping = SourceMap(r'mis\emph{pelled}')
+        match = self.match(mapping.text, 'mispelled', 'misspelled')
+        match['rule']['issueType'] = 'misspelling'
+        match['rule']['category'] = {'id': 'TYPOS'}
         self.assertIsNone(mapping.diagnostic(match))
 
+    def test_article_usage_is_not_a_dictionary_spelling(self):
+        mapping = SourceMap('A example works.')
+        match = self.match(mapping.text, 'A', 'An')
+        match['rule'].update(id='EN_A_VS_AN', issueType='misspelling', category={'id': 'MISC'})
+        self.assertEqual(mapping.diagnostic(match)['category'], 'grammar')
 
-@unittest.skipUnless((DEFAULT_HOME / 'languagetool-server.jar').is_file() and shutil.which('java'),
+
+@unittest.skipUnless(LocalEngine().available,
                      'optional local LanguageTool installation is absent')
 class RealEngineTests(unittest.TestCase):
+    def test_spelling_suggestions_exclusions_and_ignore(self):
+        with LocalEngine() as engine:
+            source = '😀 This is a \\textbf{mispelled} word. % mispelled\n' + r'$mispelled$ \cite{mispelled} \url{https://mispelled.test} \custom{mispelled}'
+            issues, _ = engine.check(source)
+            spelling = [issue for issue in issues if issue['category'] == 'spelling']
+            self.assertEqual(len(spelling), 1)
+            issue = spelling[0]
+            self.assertEqual(issue['text'], 'mispelled')
+            self.assertIn('misspelled', issue['replacements'])
+            encoded = source.encode('utf-16-le')
+            self.assertEqual(encoded[issue['offset'] * 2:(issue['offset'] + issue['length']) * 2].decode('utf-16-le'), 'mispelled')
+            ignored, _ = engine.check(source, ignored_rules=[issue['rule_id']])
+            self.assertFalse(any(item['category'] == 'spelling' for item in ignored))
+
+    def test_spelling_respects_language(self):
+        with LocalEngine() as engine:
+            us, _ = engine.check('The colour is beautiful.', language='en-US', format='plain')
+            uk, _ = engine.check('The colour is beautiful.', language='en-GB', format='plain')
+            self.assertTrue(any(issue['text'] == 'colour' and 'color' in issue['replacements'] for issue in us))
+            self.assertFalse(any(issue['category'] == 'spelling' for issue in uk))
+
+    def test_ignored_full_rule_does_not_reappear_as_starter_rule(self):
+        with LocalEngine() as engine:
+            source = 'A example works.'
+            issues, _ = engine.check(source)
+            article = next(issue for issue in issues if 'An' in issue['replacements'])
+            self.assertTrue(article['rule_id'].startswith('LT:'))
+            ignored, _ = engine.check(source, ignored_rules=[article['rule_id']])
+            self.assertFalse(any('An' in issue['replacements'] for issue in ignored))
+
     def test_broader_grammar_and_safe_tex_offsets(self):
         engine = LocalEngine()
         try:

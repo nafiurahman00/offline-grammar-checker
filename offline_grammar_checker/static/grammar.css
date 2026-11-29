@@ -8,6 +8,14 @@
 .grammar-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .grammar-actions button { padding: 3px 6px; font-size: 11px; white-space: normal; }
 .grammar-mark { text-decoration: underline wavy var(--warn); text-underline-offset: 3px; }
+.grammar-dictionary { font-size: 12px; }
+.grammar-dictionary summary { cursor: pointer; }
+.grammar-dictionary > * + * { margin-top: 8px; }
+.grammar-dictionary input { min-width: 0; flex: 1; width: 100%; }
+.grammar-dictionary-list { list-style: none; padding: 0; max-height: 180px; overflow-y: auto; }
+.grammar-dictionary-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 0; }
+.grammar-dictionary-list span { overflow-wrap: anywhere; min-width: 0; }
+.grammar-dictionary-list button { padding: 3px 6px; font-size: 11px; }
 #files .f .grammar-file-badge { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px;
   padding: 2px; border: 0; background: transparent; color: var(--warn); }
 #files .f .grammar-file-badge .ic { width: 16px; height: 16px; color: inherit; }

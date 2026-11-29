@@ -2,14 +2,14 @@
 
 User installation and operation are documented in the editor's
 [integration guide](https://github.com/offline-tex-editor/offline-tex-editor/blob/main/docs/grammar-integration.md).
-The code here targets Offline TeX Editor 0.3.x. Keep the companion in this private repository; do not vendor
+The code here targets Offline TeX Editor 0.3.x. Keep the companion in its own repository; do not vendor
 it, its downloaded LanguageTool distribution, or local manuscript files into the editor repository.
 
 ## Startup and ownership
 
 The public editor's `offline_tex_editor/grammar.py` loads this package only when `--grammar` is requested.
-It prefers an installed package, then a neighboring `offline-tex-grammar` checkout. It enters
-`offline_tex_grammar.editor.integration(server)` for the editor's lifetime. The companion command
+It prefers an installed package, then a neighboring `offline-grammar-checker` checkout. It enters
+`offline_grammar_checker.editor.integration(server)` for the editor's lifetime. The companion command
 `offline-tex-editor-grammar` enters the same context before calling `server.main()`.
 
 The context owns a Handler subclass, additions to `GET_ROUTES`, `POST_ROUTES`, and `STATIC`, and an optional
@@ -17,23 +17,28 @@ The context owns a Handler subclass, additions to `GET_ROUTES`, `POST_ROUTES`, a
 its Java child. Nested entry reuses the active integration so the page and routes are installed only once.
 
 No default editor imports depend on the companion or Java. Tests in the public repository must also run
-without access to the private repository; the real-companion launch test skips when its checkout is absent.
+without the companion installed; the real-companion launch test skips when its checkout is absent.
 
 ## Server contract
 
 | Editor surface | Companion use |
 |---|---|
-| `Handler.send(code, body, ctype, csp)` | Add the sidebar tab/pane and same-origin CSS/module references to the root HTML. |
+| `Handler.send(code, body, ctype, csp, **kwargs)` | Add the sidebar tab/pane and same-origin CSS/module references to the root HTML; forward extra response headers used by downloads. |
 | `Handler.body()` | Cap grammar JSON requests at 2 MiB before reading them. |
 | `Handler.refused()` / normal POST routing | Preserve the editor's Host, Origin, and JSON content-type checks. |
 | `STATIC` | Serve `grammar-static` from this package's `static/` directory. |
 | `POST_ROUTES` | Register `/api/grammar/check`. |
 | `GET_ROUTES` | Register `/api/grammar/rules`, the starter rule catalog. |
 
-Checks accept `text`, `ignored_rules`, `language` (`en-US`/`en-GB`), and `format` (`latex`/`plain`). Inputs
+Checks accept `text`, `ignored_rules`, `dictionary_words`, `language` (`en-US`/`en-GB`), and `format` (`latex`/`plain`). Inputs
 are limited to 200,000 characters per file. Results include `diagnostics`, `engine`, `checked_words`,
-`version`, `offset_encoding`, and `max_text_length`. No filesystem paths or remote backend URLs are accepted
-by the check endpoint. LanguageTool rule IDs are prefixed with `LT:`; the starter IDs are unprefixed.
+`spelling_available`, `version`, `offset_encoding`, and `max_text_length`. No filesystem paths or remote backend URLs are accepted
+by the check endpoint. LanguageTool rule IDs are prefixed with `LT:`; the starter IDs are unprefixed. Diagnostics include `category` (`grammar` or `spelling`).
+Spelling is available only with LanguageTool; fallback responses explicitly report `spelling_available: false`.
+The panel saves its US/UK language selection per project and sends it for file and project checks.
+Custom dictionary words are saved per project in browser storage and sent with each check. Only spelling
+diagnostics matching those words (ignoring case) are suppressed; grammar rules remain active. Removing
+a word restores its suggestions on the next check. Resetting ignored rules preserves the dictionary.
 
 ## Browser contract
 

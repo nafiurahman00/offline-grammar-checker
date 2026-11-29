@@ -3,9 +3,9 @@ import subprocess
 import sys
 import unittest
 
-from offline_tex_grammar import check
-from offline_tex_grammar.checker import MAX_TEXT_LENGTH
-from offline_tex_grammar.latex import mask_latex
+from offline_grammar_checker.checker import check
+from offline_grammar_checker.checker import MAX_TEXT_LENGTH
+from offline_grammar_checker.latex import mask_latex
 
 
 class CheckerTests(unittest.TestCase):
@@ -110,11 +110,11 @@ class CheckerTests(unittest.TestCase):
                 check(text, **kwargs)
 
     def test_cli(self):
-        result = subprocess.run([sys.executable, "-m", "offline_tex_grammar", "--json", "-"],
+        result = subprocess.run([sys.executable, "-m", "offline_grammar_checker", "--engine", "builtin", "--json", "-"],
                                 input="They is ready.", capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)["-"][0]["text"], "is")
-        result = subprocess.run([sys.executable, "-m", "offline_tex_grammar", "-"],
+        result = subprocess.run([sys.executable, "-m", "offline_grammar_checker", "--engine", "builtin", "-"],
                                 input="They are ready.", capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
 

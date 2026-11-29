@@ -1,6 +1,6 @@
 """Explicit, one-time installation of the optional local grammar engine.
 
-Run: python -m offline_tex_grammar.setup
+Run: python -m offline_grammar_checker.setup
 No editor startup or check ever downloads this engine automatically.
 """
 

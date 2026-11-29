@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { replacementEdit } from '../offline_tex_grammar/static/diagnostics.js';
+import { replacementEdit } from '../offline_grammar_checker/static/diagnostics.js';
 
 const source = '😀 They is ready.';
 const issue = { offset: 8, length: 2, text: 'is', replacements: ['are'],

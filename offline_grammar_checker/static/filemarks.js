@@ -42,7 +42,7 @@ function updateRows() {
       badge = marker(path);
       row.querySelector('.nm').after(badge);
     }
-    const label = `${count} grammar suggestion${count === 1 ? '' : 's'} in ${path}. Click to review.`;
+    const label = `${count} grammar or spelling suggestion${count === 1 ? '' : 's'} in ${path}. Click to review.`;
     badge.title = label;
     badge.setAttribute('aria-label', label);
     badge.dataset.count = String(count);

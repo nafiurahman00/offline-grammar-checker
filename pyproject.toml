@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "offline-tex-grammar"
-version = "0.1.0"
-description = "Offline, LaTeX-aware English grammar checks for Offline TeX Editor"
+name = "offline-grammar-checker"
+version = "0.2.0"
+description = "Offline English grammar and spelling checks for LaTeX, plain text, and Offline TeX Editor"
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{name = "KSMubasshir"}]
@@ -14,11 +14,11 @@ authors = [{name = "KSMubasshir"}]
 editor = ["offline-tex-editor>=0.3.2,<0.4"]
 
 [project.scripts]
-offline-tex-grammar = "offline_tex_grammar.cli:main"
-offline-tex-editor-grammar = "offline_tex_grammar.editor:main"
+offline-grammar-checker = "offline_grammar_checker.cli:main"
+offline-tex-editor-grammar = "offline_grammar_checker.editor:main"
 
 [tool.setuptools.package-data]
-offline_tex_grammar = ["static/*.js", "static/*.css"]
+offline_grammar_checker = ["static/*.js", "static/*.css"]
 
 [tool.setuptools.packages.find]
-include = ["offline_tex_grammar*"]
+include = ["offline_grammar_checker*"]
