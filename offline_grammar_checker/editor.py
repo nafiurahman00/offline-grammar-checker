@@ -1,4 +1,4 @@
-"""Optional adapter for Offline TeX Editor 0.3.x.
+"""Optional adapter for Offline TeX Editor 0.3.x and 0.4.x.
 
 The launcher installs routes and a Handler subclass only in its own process. It
 does not patch editor files, fork the editor, or open a second HTTP service.
@@ -94,7 +94,7 @@ def main(argv=None):
         from offline_tex_editor import server
     except ImportError:
         raise SystemExit('Install the editor extra first: pip install -e ".[editor]"')
-    if not editor_version.startswith("0.3."):
-        raise SystemExit(f"This adapter supports Offline TeX Editor 0.3.x; found {editor_version}")
+    if not editor_version.startswith(("0.3.", "0.4.")):
+        raise SystemExit(f"This adapter supports Offline TeX Editor 0.3.x and 0.4.x; found {editor_version}")
     with integration(server):
         server.main(argv)

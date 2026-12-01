@@ -20,7 +20,17 @@ US and British English share the starter grammar rules. LanguageTool checks spel
 
 ## Use in the editor
 
-For the normal `offline-tex-editor --grammar` command, install both checkouts in the same environment:
+With the editor from PyPI (0.4.0 or later), install this package from GitHub into the editor's environment:
+
+```bash
+pip install \
+  git+https://github.com/offline-tex-editor/offline-grammar-checker.git
+offline-tex-editor --grammar --root /path/to/your/latex/project --open
+```
+
+With pipx, use `pipx inject offline-tex-editor git+https://github.com/offline-tex-editor/offline-grammar-checker.git`.
+
+To work on both repositories, install both checkouts in the same environment instead:
 
 ```bash
 python -m pip install -e /path/to/offline-tex-editor -e /path/to/offline-grammar-checker
@@ -34,7 +44,8 @@ with `./start.sh --grammar`, without installing either package. See the editor's
 for fresh installation, Windows, engine setup, verification, updates, and troubleshooting. Contributor-facing
 adapter details are in [Editor integration](docs/editor-integration.md).
 
-Requires Python 3.9+ and Offline TeX Editor 0.3.x. From this repository:
+Requires Python 3.9+ and Offline TeX Editor 0.3.x or 0.4.x (the `--grammar` option needs 0.4.0 or later from
+PyPI). From this repository:
 
 ```bash
 python3 -m venv .venv
@@ -82,7 +93,7 @@ fixes require an exact match to the checked buffer. Automatic checking is initia
 
 The adapter registers its routes and assets only in the launcher process. It does not modify the editor's source
 or installed files. The normal `offline-tex-editor` command without `--grammar` launches the editor on its own.
-The adapter targets the editor's internal 0.3.x APIs and will need review when that API changes.
+The adapter targets the editor's internal 0.3.x and 0.4.x APIs and will need review when that API changes.
 
 ## Command line
 

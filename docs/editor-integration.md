@@ -2,8 +2,9 @@
 
 User installation and operation are documented in the editor's
 [integration guide](https://github.com/offline-tex-editor/offline-tex-editor/blob/main/docs/grammar-integration.md).
-The code here targets Offline TeX Editor 0.3.x. Keep the companion in its own repository; do not vendor
-it, its downloaded LanguageTool distribution, or local manuscript files into the editor repository.
+The code here targets Offline TeX Editor 0.4.x (and still runs with 0.3.x). Keep the companion in its own
+repository; do not vendor it, its downloaded LanguageTool distribution, or local manuscript files into the editor
+repository.
 
 ## Startup and ownership
 

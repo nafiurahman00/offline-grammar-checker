@@ -3,7 +3,7 @@
 from .checker import check as check_builtin
 
 __all__ = ["check"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 
 def check(text, *, ignored_rules=(), language='en-US', format='latex', engine='auto', dictionary_words=()):
