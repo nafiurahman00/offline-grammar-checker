@@ -85,6 +85,13 @@ class CheckerTests(unittest.TestCase):
         for text in (r"They $x$ is", r"the \cite{x} the", r"They \custom{anything} is"):
             self.assertEqual(check(text), [])
 
+    def test_accent_commands(self):
+        for text in (r'Schr\"odinger', r'na\"{\i}ve', r'Erd\H{o}s', r'Gau\ss{}', r'Stra\ss e', r'Fran\c cois',
+                     r'a\~{}b', r'\"1', r'\"', r'\H{', r'\H{o', r'\ss', r'algo\-rithm'):
+            with self.subTest(text=text):
+                self.assertEqual(len(mask_latex(text)), len(text))
+        self.assertEqual([issue["text"] for issue in check(r'A na\"ive the the method.')], [" the"])
+
     def test_unfinished_tex(self):
         for text in (r"$ They is", r"\(They is", r"\cite{They is", r"\begin{align} They is", r"\newcommand{\foo}{They is"):
             self.assertEqual(check(text), [])

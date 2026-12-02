@@ -40,7 +40,7 @@ class SourceMap:
             if char == BARRIER:
                 chars.extend('\n\n')
                 indices.extend((None, None))
-            elif char == source[i] or source[i] == '~':
+            elif char == source[i] or source[i] == '~' or not char.isspace():
                 # A single TeX line break renders as a space. Preserve paragraph
                 # boundaries; stripping commands must not join separate words.
                 if char.isspace():

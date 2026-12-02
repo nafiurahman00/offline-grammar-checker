@@ -152,7 +152,8 @@ Origin, and JSON content-type checks and same-origin content policy. No second s
 The scanner masks syntax while preserving source positions. It skips comments, math delimiters and common math
 environments, verbatim/listing/minted blocks, citation/reference keys, URLs, file paths, macro definitions, tables,
 and unknown command arguments. It checks common prose arguments such as `\section`, `\caption`, `\footnote`,
-`\emph`, `\textbf`, and the visible label of `\href`. Suggestions never replace stripped syntax.
+`\emph`, `\textbf`, and the visible label of `\href`. Accents such as `\"o` and `\H{o}`, and optional
+hyphens (`\-`), are read as part of the word. Suggestions never replace stripped syntax.
 
 This is a conservative scanner, not a TeX interpreter: it does not expand macros, interpret catcodes or conditional
 branches, or understand every package. Prose inside unknown macros is skipped. Register transparent commands in

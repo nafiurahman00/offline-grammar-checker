@@ -6,8 +6,16 @@ math, references or other opaque content. Newlines are retained for source mappi
 """
 
 import re
+import unicodedata
 
 BARRIER = "\ufffc"
+# Accents and letters are shown as one Unicode character so they do not split
+# a word: Schr\"odinger is checked as Schr\u00f6dinger, not as "Schr" and "odinger".
+ACCENTS = {"`": "\u0300", "'": "\u0301", "^": "\u0302", "~": "\u0303", "=": "\u0304", "u": "\u0306",
+           ".": "\u0307", '"': "\u0308", "r": "\u030a", "H": "\u030b", "v": "\u030c", "d": "\u0323",
+           "c": "\u0327", "k": "\u0328", "b": "\u0331"}
+SPECIAL_LETTERS = {"o": "\u00f8", "O": "\u00d8", "l": "\u0142", "L": "\u0141", "ss": "\u00df", "ae": "\u00e6", "AE": "\u00c6",
+                   "oe": "\u0153", "OE": "\u0152", "aa": "\u00e5", "AA": "\u00c5"}
 TEXT_COMMANDS = frozenset("""
 text textbf textit texttt textrm textsf textsl textsc textup textnormal emph
 underline mbox fbox footnote footnotetext marginpar caption captionof
@@ -79,6 +87,30 @@ def mask_latex(source):
             hide(i, end)
             i = end
 
+    def letter(i, end, name):
+        """Show an accent or special letter command as one character; return its end."""
+        stop, shown = end, ""
+        if name in SPECIAL_LETTERS:
+            if source.startswith("{}", end):
+                stop, shown = end + 2, SPECIAL_LETTERS[name]
+            # TeX drops a space after "\ss", but a masked space would still show.
+            elif end == n or not source[end].isspace():
+                shown = SPECIAL_LETTERS[name]
+        else:
+            braced = source.startswith("{", end)
+            stop = group_end(end) if braced else end + 1
+            base = source[end + 1:stop - 1] if braced else source[end:stop]
+            base = {"\\i": "i", "\\j": "j"}.get(base, base)
+            if base.isalpha():
+                shown = unicodedata.normalize("NFC", base + ACCENTS[name])
+        if len(shown) != 1:
+            end = arguments(end)
+            hide(i, end, True)
+            return end
+        hide(i, stop)
+        out[i] = shown
+        return stop
+
     def delimited(i, delimiter):
         j = i
         while j < n:
@@ -122,6 +154,10 @@ def mask_latex(source):
                     line = source.find("\n", end)
                     end = close + 1 if close >= 0 and (line < 0 or close < line) else (line if line >= 0 else n)
                 hide(i, end, True)
+            elif name in ACCENTS or name in SPECIAL_LETTERS:
+                end = letter(i, end, name)
+            elif name == "-":
+                hide(i, end)  # optional hyphen inside a word
             elif name in ("begin", "end"):
                 j = whitespace(end)
                 if j < n and source[j] == "{":

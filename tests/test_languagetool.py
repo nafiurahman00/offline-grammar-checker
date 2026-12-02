@@ -29,6 +29,12 @@ class SourceMappingTests(unittest.TestCase):
         self.assertNotIn('they is', mapping.text)
         self.assertIn('more text', mapping.text)
 
+    def test_accents_and_optional_hyphens_keep_words_whole(self):
+        mapping = SourceMap(r'Schr\"odinger, na\"{\i}ve, Erd\H{o}s, Fran\c{c}ois, {\AA}ngstr\"om, Gau\ss{} and algo\-rithm')
+        self.assertEqual(mapping.text, 'Schrödinger, naïve, Erdős, François, Ångström, Gauß and algorithm')
+        # The checked word is not the source text, so no edit is offered.
+        self.assertIsNone(mapping.diagnostic(self.match(mapping.text, 'Schrödinger', 'Schrodinger')))
+
     def test_unknown_offsets_are_not_edits(self):
         mapping = SourceMap('😀 example')
         self.assertIsNone(mapping.diagnostic({'offset': 1, 'length': 1}))
@@ -86,6 +92,11 @@ class RealEngineTests(unittest.TestCase):
             uk, _ = engine.check('The colour is beautiful.', language='en-GB', format='plain')
             self.assertTrue(any(issue['text'] == 'colour' and 'color' in issue['replacements'] for issue in us))
             self.assertFalse(any(issue['category'] == 'spelling' for issue in uk))
+
+    def test_accented_names_are_not_misspellings(self):
+        with LocalEngine() as engine:
+            issues, _ = engine.check(r'Schr\"odinger, G\"odel and Erd\H{o}s wrote a na\"ive algo\-rithm.')
+            self.assertEqual(issues, [])
 
     def test_ignored_full_rule_does_not_reappear_as_starter_rule(self):
         with LocalEngine() as engine:
