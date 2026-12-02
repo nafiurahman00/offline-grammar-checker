@@ -20,6 +20,10 @@ class SourceMappingTests(unittest.TestCase):
         issue = mapping.diagnostic(self.match(mapping.text, 'shows', 'show'))
         self.assertEqual(issue['start'], {'line': 1, 'ch': 12})
 
+    def test_footnote_and_heading_words_stay_apart(self):
+        mapping = SourceMap(r'The methd\footnote{Seee it.} is fast. \paragraph{Setpu}We train.')
+        self.assertEqual(mapping.text.split(), ['The', 'methd', 'Seee', 'it.', 'is', 'fast.', 'Setpu', 'We', 'train.'])
+
     def test_replacement_cannot_remove_commands(self):
         mapping = SourceMap('the \\emph{the} method')
         self.assertIsNone(mapping.diagnostic(self.match(mapping.text, 'the the', 'the')))
@@ -79,6 +83,12 @@ class RealEngineTests(unittest.TestCase):
             self.assertEqual(encoded[issue['offset'] * 2:(issue['offset'] + issue['length']) * 2].decode('utf-16-le'), 'mispelled')
             ignored, _ = engine.check(source, ignored_rules=[issue['rule_id']])
             self.assertFalse(any(item['category'] == 'spelling' for item in ignored))
+
+    def test_footnote_after_a_sentence(self):
+        with LocalEngine() as engine:
+            issues, _ = engine.check(r'The methd is fast.\footnote{Seee the appendix.}')
+            self.assertEqual([(issue['category'], issue['text']) for issue in issues],
+                             [('spelling', 'methd'), ('spelling', 'Seee')])
 
     def test_spelling_respects_language(self):
         with LocalEngine() as engine:

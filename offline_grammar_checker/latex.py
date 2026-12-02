@@ -14,6 +14,12 @@ underline mbox fbox footnote footnotetext marginpar caption captionof
 section subsection subsubsection paragraph subparagraph chapter part title
 thanks texorpdfstring MakeUppercase MakeLowercase
 """.split())
+# Their argument is typeset apart from the text around the command, so it must
+# not join the neighbouring words: "method\footnote{See ...}" is not "methodSee".
+SEPARATE_COMMANDS = frozenset("""
+footnote footnotetext marginpar caption captionof section subsection subsubsection
+paragraph subparagraph chapter part title thanks
+""".split())
 OPAQUE_ENVIRONMENTS = frozenset("""
 equation equation* align align* alignat alignat* aligned alignedat gather gather*
 gathered multline multline* displaymath math eqnarray eqnarray* flalign flalign*
@@ -147,7 +153,8 @@ def mask_latex(source):
                 end = arguments(end)
                 hide(i, end, True)
             elif name in TEXT_COMMANDS or name in ("href", "textcolor", "colorbox"):
-                hide(i, end)
+                separate = name in SEPARATE_COMMANDS
+                hide(i, end, separate)
                 end = arguments(end, required=False)
                 # Commands with a non-prose first argument and prose second argument.
                 if name in ("href", "textcolor", "colorbox", "captionof"):
@@ -155,6 +162,12 @@ def mask_latex(source):
                     if j < n and source[j] == "{":
                         end = group_end(j)
                         hide(j, end)
+                if separate:
+                    j = whitespace(end)
+                    if j < n and source[j] == "{":
+                        close = group_end(j) - 1
+                        if source[close] == "}":
+                            out[close] = BARRIER
                 # Leave required prose arguments to the scanner, including nested commands.
             elif name in ("item", "noindent", "par", "newline", "linebreak"):
                 hide(i, end, True)
@@ -164,7 +177,8 @@ def mask_latex(source):
                 hide(i, end, True)
             i = end
         elif c in "{}~":
-            out[i] = " "
+            if out[i] != BARRIER:
+                out[i] = " "
             i += 1
         else:
             i += 1
