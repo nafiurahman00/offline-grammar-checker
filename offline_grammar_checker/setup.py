@@ -37,7 +37,10 @@ def main():
         for block in iter(lambda: downloaded.read(1024 * 1024), b''):
             digest.update(block)
     if digest.hexdigest() != SHA256:
-        raise SystemExit('LanguageTool archive checksum differs from the pinned distribution; refusing installation.')
+        # A kept archive would fail every later run, even after a good download.
+        archive_path.unlink()
+        raise SystemExit('LanguageTool archive checksum differs from the pinned distribution; refusing installation. '
+                         'The archive was removed, so running this setup again downloads it afresh.')
     if not (DEFAULT_HOME / 'languagetool-server.jar').is_file():
         with tempfile.TemporaryDirectory(dir=cache) as temporary:
             target = Path(temporary)
