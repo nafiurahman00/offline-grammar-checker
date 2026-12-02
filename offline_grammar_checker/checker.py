@@ -13,6 +13,15 @@ from .dictionary import normalize_words
 
 MAX_TEXT_LENGTH = 200_000
 
+# Context words that show the pronoun is not the subject of the following verb.
+PREPOSITIONS = r"about|across|at|between|by|for|from|in|into|like|of|on|over|per|through|to|under|with|within|without"
+# "each of these is", "projects doing this are", "users who tried it are"
+OBJECT = PREPOSITIONS + r"|[a-z]+ing|(?:who|which|that)[ \t\r\n]+[a-z]+"
+# Questions and modal phrases: "does it have", "could it have been"
+AUXILIARY = r"do|does|did|can|could|may|might|must|shall|should|will|would|let|make|makes|made|[a-z]+n[’']t"
+# Roman numerals: "Table I is", "Phase I has"
+NUMBERED = r"(?-i:Appendix|Category|Chapter|Class|Experiment|Figure|Grade|Group|Level|Part|Phase|Section|Stage|Step|Study|Table|Type|Volume|War)"
+
 
 @dataclass(frozen=True)
 class Rule:
@@ -21,28 +30,29 @@ class Rule:
     message: str
     replacement: str
     group: str = "error"
+    not_after: str = ""
 
 
 RULES = (
     Rule("REPEATED_WORD", r"\b(?P<word>[A-Za-z]+)(?P<error>[ \t\r\n]+(?P=word))\b",
          "Repeated word.", ""),
-    Rule("I_AGREEMENT", r"\bI[ \t]+(?P<error>is|are)\b", "Use ‘am’ with ‘I’.", "am"),
+    Rule("I_AGREEMENT", r"\bI[ \t]+(?P<error>is|are)\b", "Use ‘am’ with ‘I’.", "am", not_after=NUMBERED),
     Rule("PLURAL_PRONOUN_AGREEMENT", r"\b(?:we|they|you)[ \t]+(?P<error>is)\b",
-         "Use ‘are’ with this pronoun.", "are"),
+         "Use ‘are’ with this pronoun.", "are", not_after=OBJECT),
     Rule("SINGULAR_PRONOUN_AGREEMENT", r"\b(?:he|she|it)[ \t]+(?P<error>are)\b",
-         "Use ‘is’ with this pronoun.", "is"),
+         "Use ‘is’ with this pronoun.", "is", not_after=OBJECT),
     Rule("DEMONSTRATIVE_AGREEMENT", r"\bthis[ \t]+(?P<error>are)\b",
-         "Use ‘is’ after ‘this’ here.", "is"),
+         "Use ‘is’ after ‘this’ here.", "is", not_after=OBJECT),
     Rule("PLURAL_DEMONSTRATIVE_AGREEMENT", r"\b(?:these|those)[ \t]+(?P<error>is)\b",
-         "Use ‘are’ after ‘these’ or ‘those’ here.", "are"),
+         "Use ‘are’ after ‘these’ or ‘those’ here.", "are", not_after=OBJECT),
     Rule("HAVE_AGREEMENT", r"\b(?:he|she|it)[ \t]+(?P<error>have)\b",
-         "Use ‘has’ with this pronoun.", "has"),
+         "Use ‘has’ with this pronoun.", "has", not_after=OBJECT + "|" + AUXILIARY),
     Rule("HAS_AGREEMENT", r"\b(?:I|we|they|you)[ \t]+(?P<error>has)\b",
-         "Use ‘have’ with this pronoun.", "have"),
+         "Use ‘have’ with this pronoun.", "have", not_after=OBJECT + "|" + NUMBERED),
     Rule("MODAL_HAVE", r"\b(?:could|would|should|must|might)[ \t]+(?P<error>of)\b(?=[ \t]+(?:been|done|gone|seen|had|made|known|taken|written|said)\b)",
          "Use ‘have’ in this verb phrase.", "have"),
     Rule("EACH_EVERY_SINGULAR", r"\b(?:each|every)[ \t]+(?:method|system|model|result|experiment|example|sample|user|file)[ \t]+(?P<error>are)\b",
-         "Use a singular verb after ‘each’ or ‘every’ here.", "is"),
+         "Use a singular verb after ‘each’ or ‘every’ here.", "is", not_after=PREPOSITIONS),
     Rule("AN_BEFORE_CONSONANT", r"\b(?P<error>an)(?=[ \t]+(?:method|system|model|result|study|paper|user|university|unique|unit|one|European)\b)",
          "Use ‘a’ before this consonant sound.", "a"),
     Rule("A_BEFORE_VOWEL", r"\b(?P<error>a)(?=[ \t]+(?:analysis|approach|algorithm|experiment|example|effect|error|event|issue|observation|option|output|hour|honest|honor|honour)\b)",
@@ -52,7 +62,9 @@ RULES = (
     Rule("REDUNDANT_SUPERLATIVE", r"\b(?P<error>most[ \t]+best)\b",
          "Use ‘best’ without ‘most’.", "best"),
 )
-COMPILED = tuple((rule, re.compile(rule.pattern, re.IGNORECASE)) for rule in RULES)
+COMPILED = tuple((rule, re.compile(rule.pattern, re.IGNORECASE),
+                  re.compile(r"\b(?:" + rule.not_after + r")[ \t\r\n]+\Z", re.IGNORECASE) if rule.not_after else None)
+                 for rule in RULES)
 RULE_IDS = frozenset(rule.id for rule in RULES)
 # Repetition is legitimate in these common constructions.
 VALID_REPEATS = frozenset(("that", "had", "do"))
@@ -91,11 +103,13 @@ def check(text, *, ignored_rules=(), language="en-US", format="latex", dictionar
         return {"line": line, "ch": utf16[i] - utf16[line_starts[line]]}
 
     diagnostics = []
-    for rule, pattern in COMPILED:
+    for rule, pattern, context in COMPILED:
         if rule.id in ignored_rules:
             continue
         for match in pattern.finditer(prose):
             if rule.id == "REPEATED_WORD" and match["word"].lower() in VALID_REPEATS:
+                continue
+            if context and context.search(prose, max(0, match.start() - 40), match.start()):
                 continue
             start, end = match.span(rule.group)
             original = text[start:end]

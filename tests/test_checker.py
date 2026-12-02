@@ -47,6 +47,24 @@ class CheckerTests(unittest.TestCase):
         ):
             self.assertEqual(check(source), [], source)
 
+    def test_pronoun_that_is_not_the_subject(self):
+        for source in (
+            "Each of these is described below. One of those is enough. Support for these is limited.",
+            "Results for each model are shown in Figure 3. Scores across every method are close.",
+            "Does it have a license? Could it have been avoided? Did he have access? Doesn’t it have one?",
+            "Table I is small. In Phase I we test. Phase I has two steps. Type I is rare.",
+            "Users who tried it are satisfied. Projects doing this are small. Questions about it are welcome.",
+            "The best option for you is clear. Tools that support it have improved.",
+        ):
+            self.assertEqual(check(source), [], source)
+
+    def test_subject_pronoun_after_context_words(self):
+        for source in ("We found that it are wrong.", "Because these is new, it have to wait.",
+                       "And I is here.", "Then I has it.", "When each method are run, they fail.",
+                       "We plan a analysis."):
+            with self.subTest(source=source):
+                self.assertTrue(check(source))
+
     def test_no_edits_to_opaque_tex(self):
         fragments = (
             r"$they is$", r"$$they is$$", r"\(they is\)", r"\[they is\]",
